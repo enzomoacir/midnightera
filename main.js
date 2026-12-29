@@ -1,86 +1,130 @@
 const $ = id => document.getElementById(id);
-const track = $('track');
-const slides = [...track.querySelectorAll('figure')];
-const lights = document.querySelectorAll('.light i');
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
-let now = -1, top_ = 0, typing;
+const stages = [];
+let active;
 
-function show(i) {
-  if (i === now) return;
-  now = i;
-  const f = slides[i];
+// one group of posters: a row you swipe, with its own colour, caption and counter
+function stage(group) {
+  const el = group.querySelector('.stage');
+  const q = s => el.querySelector(s);
+  const track = q('.track');
+  const slides = [...track.querySelectorAll('figure')];
+  const lights = el.querySelectorAll('.light i');
+  let now = -1, lit = 0, typing, seen = false;
 
-  document.body.style.setProperty('--c', f.dataset.color);
-  document.querySelector('meta[name=theme-color]').content = f.dataset.color;
+  function show(i) {
+    if (i === now) return;
+    now = i;
+    const f = slides[i];
 
-  const url = `light/${f.id}.jpg`;
-  const img = new Image();
-  img.onload = () => {
-    if (i !== now) return;
-    top_ ^= 1;
-    lights[top_].style.backgroundImage = `url(${url})`;
-    lights[top_].classList.add('on');
-    lights[top_ ^ 1].classList.remove('on');
+    group.style.setProperty('--c', f.dataset.color);
+    if (active === me) tint();
+
+    const url = `light/${f.id}.jpg`;
+    const img = new Image();
+    img.onload = () => {
+      if (i !== now) return;
+      lit ^= 1;
+      lights[lit].style.backgroundImage = `url(${url})`;
+      lights[lit].classList.add('on');
+      lights[lit ^ 1].classList.remove('on');
+    };
+    img.src = url;
+
+    q('.credit').textContent = `Concept for ${f.dataset.brand}`;
+    q('.n').textContent = `${i + 1}/${slides.length}`;
+
+    // after the last poster the arrow points down to the next group
+    const leave = i === slides.length - 1 && group.dataset.next;
+    q('.next').textContent = leave ? '↓' : '→';
+    q('.next').ariaLabel = leave ? 'Go to the next group' : 'Next poster';
+    if (seen) type();
+
+    // have the neighbours ready before they are needed
+    for (const s of [slides[i + 1], slides[i - 1]]) if (s) s.querySelector('img').loading = 'eager';
+  }
+
+  function type() {
+    clearInterval(typing);
+    const text = slides[now].querySelector('figcaption').textContent;
+    const box = q('.caption');
+    if (calm.matches) { box.textContent = text; return; }
+    let n = 0;
+    box.textContent = '';
+    typing = setInterval(() => {
+      box.textContent = text.slice(0, ++n);
+      if (n >= text.length) clearInterval(typing);
+    }, 22);
+  }
+
+  function go(i, smooth = true) {
+    if (i >= slides.length && group.dataset.next) return $(group.dataset.next).scrollIntoView();
+    i = (i + slides.length) % slides.length;
+    const far = Math.abs(i - now) > 1;
+    track.scrollTo({ left: i * track.clientWidth, behavior: smooth && !far && !calm.matches ? 'smooth' : 'instant' });
+  }
+
+  track.addEventListener('scroll', () => {
+    show(Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / track.clientWidth))));
+  }, { passive: true });
+  addEventListener('resize', () => go(now, false));
+
+  q('.prev').onclick = () => go(now - 1);
+  q('.next').onclick = () => go(now + 1);
+  track.onclick = e => go(now + (e.clientX < innerWidth / 2 ? -1 : 1));
+  track.onmousemove = e => { track.style.cursor = e.clientX < innerWidth / 2 ? 'w-resize' : 'e-resize'; };
+
+  new IntersectionObserver(([x]) => {
+    if (!x.isIntersecting) return;
+    active = me;
+    tint();
+    if (!seen) { seen = true; type(); }
+  }, { threshold: .5 }).observe(el);
+
+  const me = {
+    el,
+    step: d => go(now + d),
+    color: () => slides[now].dataset.color,
+    // jump straight to one poster, if it lives in this group
+    open(id) {
+      const i = slides.findIndex(s => s.id === id);
+      if (i < 0) return false;
+      scrollTo({ top: el.getBoundingClientRect().top + scrollY, behavior: 'instant' });
+      go(i, false);
+      show(i);
+      return true;
+    },
   };
-  img.src = url;
-
-  $('credit').textContent = `Concept for ${f.dataset.brand}`;
-
-  const group = slides.filter(s => s.dataset.group === f.dataset.group);
-  $('n').textContent = `${group.indexOf(f) + 1}/${group.length}`;
-  for (const a of $('groups').children) a.classList.toggle('on', a.textContent === f.dataset.group);
-
-  type(f.querySelector('figcaption').textContent);
-
-  // have the neighbours ready before they are needed
-  for (const s of [slides[i + 1], slides[i - 1]]) if (s) s.querySelector('img').loading = 'eager';
+  show(0);
+  return me;
 }
 
-function type(text) {
-  clearInterval(typing);
-  const el = $('caption');
-  if (calm.matches) { el.textContent = text; return; }
-  let n = 0;
-  el.textContent = '';
-  typing = setInterval(() => {
-    el.textContent = text.slice(0, ++n);
-    if (n >= text.length) clearInterval(typing);
-  }, 22);
+// the page around the posters takes the colour of the group on screen
+function tint() {
+  document.body.style.setProperty('--c', active.color());
+  document.querySelector('meta[name=theme-color]').content = active.color();
 }
 
-function go(i, smooth = true) {
-  i = (i + slides.length) % slides.length;
-  const far = Math.abs(i - now) > 1;
-  track.scrollTo({ left: i * track.clientWidth, behavior: smooth && !far && !calm.matches ? 'smooth' : 'instant' });
-}
-
-const current = () => Math.max(0, Math.min(slides.length - 1, Math.round(track.scrollLeft / track.clientWidth)));
-track.addEventListener('scroll', () => show(current()), { passive: true });
-addEventListener('resize', () => go(now, false));
-
-$('prev').onclick = () => go(now - 1);
-$('next').onclick = () => go(now + 1);
-track.onclick = e => go(now + (e.clientX < innerWidth / 2 ? -1 : 1));
-track.onmousemove = e => { track.style.cursor = e.clientX < innerWidth / 2 ? 'w-resize' : 'e-resize'; };
-
-const toStage = () => scrollTo({ top: $('posters').offsetTop, behavior: 'instant' });
+for (const g of document.querySelectorAll('.group')) stages.push(stage(g));
+const open = id => stages.some(s => s.open(id));
 
 addEventListener('keydown', e => {
   if ($('index').open || e.metaKey || e.ctrlKey || e.altKey) return;
   const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
-  if (step && scrollY > innerHeight / 2) { e.preventDefault(); go(now + step); }
+  if (!step || !active) return;
+  const r = active.el.getBoundingClientRect();
+  if (Math.abs(r.top) < innerHeight / 2) { e.preventDefault(); active.step(step); }
 });
 
 for (const a of document.querySelectorAll('a[href="#index"]')) {
   a.onclick = e => { e.preventDefault(); $('index').showModal(); };
 }
-$('index').onclick = $('groups').onclick = e => {
+$('index').onclick = e => {
   const a = e.target.closest('a');
   if (!a) return;
   e.preventDefault();
   $('index').close();
-  toStage();
-  go(slides.findIndex(s => s.id === a.hash.slice(1)), false);
+  open(a.hash.slice(1));
 };
 
 // opening screen: photos melt into each other, the drink in the middle changes,
@@ -152,6 +196,4 @@ weather();
 setInterval(weather, 15 * 60 * 1000);
 
 // a link straight to one poster still works
-const wanted = slides.findIndex(s => s.id === location.hash.slice(1));
-if (wanted >= 0) { toStage(); go(wanted, false); }
-show(Math.max(0, wanted));
+open(location.hash.slice(1));

@@ -104,9 +104,66 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .sky:empty { display: none; }
 .sky svg { width: 1.1em; height: 1.1em; margin-right: .2em; vertical-align: -.17em; }
 
+/* groups */
+
+.group { position: relative; background: var(--c); transition: background-color .9s; }
+
+.title {
+  position: relative;
+  height: 86vh;
+  height: 86svh;
+  min-height: 420px;
+  overflow: hidden;
+  isolation: isolate;
+}
+.title img {
+  position: absolute;
+  top: -6%;
+  left: -6%;
+  width: 112%;
+  height: 112%;
+  object-fit: cover;
+  animation: drift 11s ease-in-out infinite alternate;
+}
+.title::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(transparent 55%, var(--c));
+}
+.title h2 {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  padding: 0 var(--edge) 8vh;
+  font: italic 400 min(19vw, 36vh)/.86 "Bodoni Moda", Didot, "Bodoni MT", serif;
+  letter-spacing: -.045em;
+  mix-blend-mode: difference;
+}
+.title h2 span { margin-left: -.05em; }
+.title h2 span + span { justify-self: end; }
+.title p, .title a { position: absolute; z-index: 1; bottom: 30px; font-size: 22px; line-height: 1.18; }
+.title p { left: var(--edge); max-width: min(24em, 55vw); text-wrap: balance; }
+.title a { right: var(--edge); }
+
+/* the start of the second group, already in sight under the first */
+.more {
+  position: absolute;
+  z-index: 2;
+  inset: 0 0 auto;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  font-size: 22px;
+  background: linear-gradient(#0009, transparent);
+}
+
 /* stage */
 
-.stage { position: relative; height: 100vh; height: 100svh; min-height: 480px; overflow: hidden; }
+.stage { --h: 100vh; --h: 100svh; position: relative; height: var(--h); min-height: 480px; overflow: hidden; }
+.group[data-next] .stage { --h: calc(100svh - 64px); }
 
 .light, .light i { position: absolute; inset: 0; }
 .light { isolation: isolate; }
@@ -132,6 +189,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
   outline: 0;
+  overscroll-behavior-x: contain;
 }
 .track::-webkit-scrollbar { display: none; }
 
@@ -146,7 +204,7 @@ figure {
 figure img {
   display: block;
   width: auto;
-  height: min(100svh - 134px, 118vw);
+  height: min(var(--h) - 134px, 118vw);
   aspect-ratio: 4 / 5;
   border-radius: 3px;
   background: #0003;
@@ -157,7 +215,7 @@ figcaption { display: none; }
   position: absolute;
   top: 34px;
   left: var(--edge);
-  width: min(15em, (100vw - (100svh - 134px) * .8) / 2 - var(--edge) - 16px);
+  width: min(15em, (100vw - (var(--h) - 134px) * .8) / 2 - var(--edge) - 16px);
   font-size: 22px;
   line-height: 1.18;
   text-wrap: pretty;
@@ -173,8 +231,8 @@ figcaption { display: none; }
   font-size: 22px;
   line-height: 1.18;
 }
-.groups a { opacity: .55; }
-.groups a.on, .groups a:hover { opacity: 1; }
+.groups a { opacity: .7; }
+.groups a:hover { opacity: 1; }
 
 .who, .where { position: absolute; bottom: 30px; }
 .who { left: var(--edge); max-width: 34vw; }
@@ -257,7 +315,7 @@ body:has(dialog[open]) { overflow: hidden; }
 
 @media (max-aspect-ratio: 5/4) {
   figure { padding: 100px 0 146px; }
-  figure img { height: min(100svh - 246px, 114vw); }
+  figure img { height: min(var(--h) - 246px, 114vw); }
   .who { top: 18px; bottom: auto; max-width: 62vw; }
   .where { position: static; }
   .where p { position: absolute; top: 18px; right: var(--edge); }
@@ -267,7 +325,11 @@ body:has(dialog[open]) { overflow: hidden; }
   .count button { padding: 11px 10px; }
   .count span { min-width: 2.9em; }
   .caption { top: auto; bottom: 68px; width: auto; right: var(--edge); height: 3.6em; font-size: 18px; }
-  .groups { top: 62px; left: var(--edge); right: auto; display: flex; gap: 14px; font-size: 18px; }
+  .groups { top: 62px; left: var(--edge); display: flex; justify-content: space-between; font-size: 18px; }
+  .title h2 { font-size: min(29vw, 24svh); padding-bottom: 14vh; }
+  .title img { object-position: 22% 50%; }
+  .title p, .title a { font-size: 18px; bottom: 26px; }
+  .title p { max-width: 60vw; }
   .home h1 { display: block; padding: 0; font-size: min(33vw, 19svh); }
   .home h1 span { position: absolute; left: calc(var(--edge) - .05em); top: 8.5svh; }
   .home h1 span + span { left: auto; right: var(--edge); top: 60svh; }
@@ -281,14 +343,17 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (max-height: 520px) {
   .caption, .groups { font-size: 17px; }
   figure { padding: 14px 0 60px; }
-  figure img { height: calc(100svh - 74px); }
-  .stage, .home { min-height: 0; }
+  figure img { height: calc(var(--h) - 74px); }
+  .stage, .home, .title { min-height: 0; }
+  .group[data-next] .stage { --h: calc(100svh - 40px); }
+  .more { height: 40px; }
+  .title p, .title a { font-size: 17px; bottom: 18px; }
   .who, .where, .down { bottom: 18px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  body, .light i { transition: none; }
-  .field img, .glass { animation: none; }
+  body, .group, .light i { transition: none; }
+  .field img, .glass, .title img { animation: none; }
   .field img, .glass img { transform: none; transition: opacity 2.2s; }
 }
